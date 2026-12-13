@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hashing e Tabelas Hash | Estrutura de Dados II</title>
+<style>
+:root{color-scheme:dark;--bg:#121318;--card:#1c1e26;--txt:#ececf1;--suave:#b9bac6;--borda:#454857;--cor:#8fb4ff;--sobre:#0b1020;--marca:#5a4a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--txt);line-height:1.6}
+header,main{max-width:820px;margin:auto;padding:1rem}
+h1{font-size:2rem;line-height:1.2;margin:.5rem 0}
+h2{font-size:1.35rem;margin-top:0}
+a{color:var(--cor)}
+nav{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--borda);box-shadow:0 2px 12px #0008;z-index:2}
+.barra{max-width:1100px;margin:auto;padding:.6rem 1rem;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.5rem}
+#links{display:flex;flex-wrap:wrap;gap:.2rem}
+#links a{color:var(--suave);text-decoration:none;padding:.35rem .7rem;border-radius:999px;font-size:.9rem}
+#links a:hover{background:var(--borda);color:var(--txt)}
+#links a[aria-current]{background:var(--cor);color:var(--sobre);font-weight:bold}
+#menu{display:none}
+@media (max-width:760px){
+  #menu{display:block}
+  #links{display:none;width:100%;flex-direction:column}
+  #links.aberto{display:flex}
+}
+section{background:var(--card);border:1px solid var(--borda);border-radius:10px;padding:1.25rem;margin-bottom:1rem}
+section:not(.ativa){display:none}
+.passar{display:flex;justify-content:space-between;gap:.6rem}
+.passar a{border:1px solid var(--borda);border-radius:8px;padding:.5rem .9rem;text-decoration:none;background:var(--card)}
+.passar a:last-child{margin-left:auto}
+button,input,select{font:inherit;padding:.45rem .7rem;border-radius:6px;border:1px solid var(--borda);background:var(--card);color:var(--txt)}
+button{cursor:pointer}
+button.principal{background:var(--cor);color:var(--sobre);border-color:var(--cor)}
+:focus-visible{outline:3px solid var(--cor);outline-offset:2px}
+.linha{display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;margin:.6rem 0}
+label{display:flex;flex-direction:column;font-size:.9rem;color:var(--suave)}
+input[type=number]{width:8rem}
+.saida{border-left:4px solid var(--cor);padding:.5rem .8rem;background:var(--bg);min-height:2.6rem;white-space:pre-line}
+#tabela{list-style:none;padding:0;display:grid;gap:.3rem}
+#tabela li{display:flex;gap:.6rem;border:1px solid var(--borda);border-radius:6px;padding:.3rem .6rem;align-items:center;flex-wrap:wrap}
+#tabela li.visitado{background:var(--marca);border-width:2px;border-color:var(--txt)}
+.indice{font-weight:bold;min-width:2.5rem}
+.chave{border:2px solid var(--cor);border-radius:5px;padding:0 .5rem}
+.ordem{margin-left:auto;font-size:.85rem}
+.rolagem{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--borda);padding:.4rem .6rem;text-align:left}
+pre{background:var(--bg);border:1px solid var(--borda);border-radius:6px;padding:.8rem;overflow-x:auto;font-size:.9rem}
+fieldset{border:1px solid var(--borda);border-radius:8px;margin:0 0 .8rem}
+fieldset label{flex-direction:row;gap:.5rem;color:var(--txt);font-size:1rem;padding:.15rem 0}
+.retorno{margin:.4rem 0 0;font-weight:bold}
+</style>
+</head>
+<body>
+<nav aria-label="Páginas">
+  <div class="barra">
+    <button id="menu" aria-expanded="false" aria-controls="links">☰ Menu</button>
+    <div id="links">
+      <a href="#ideia">Ideia</a><a href="#colisao">Colisões</a>
+      <a href="#simulador">Simulador</a><a href="#carga">Rehash</a><a href="#custo">Complexidade</a>
+      <a href="#codigo">Código</a><a href="#quiz">Quiz</a><a href="#resumo">Resumo</a>
+    </div>
+  </div>
+</nav>
+
+<header>
+  <h1>Hashing e Tabelas Hash</h1>
+  <p>Material de revisão de Estrutura de Dados II. Leia, simule e teste o que aprendeu.<br>
+  <small>Arthur L. e Gabriel O. · Ciência da Computação · IFSul Passo Fundo</small></p>
+</header>
+
+<main>
+<section id="ideia">
+  <h2>1. A ideia em um exemplo</h2>
+  <p>Você tem um armário com <strong>7 gavetas</strong> (0 a 6) e quer guardar o número <strong>52</strong>. Em vez de olhar gaveta por gaveta, faz uma conta:</p>
+  <p class="saida">52 ÷ 7 = 7, sobra 3  →  o 52 vai para a gaveta 3</p>
+  <p>Para procurar o 52, refaz a conta e vai direto à gaveta 3.</p>
+  <ul>
+    <li><strong>Chave:</strong> o dado usado para buscar (52).</li>
+    <li><strong>Função hash:</strong> a conta que transforma a chave em posição (52 % 7).</li>
+    <li><strong>Tabela hash:</strong> o vetor com as posições, também chamadas de <em>buckets</em>.</li>
+    <li><strong>Hashing:</strong> a técnica de usar essa conta para guardar e encontrar dados.</li>
+  </ul>
+</section>
+
+<section id="colisao">
+  <h2>2. Colisões</h2>
+  <p><strong>Colisão</strong> é quando duas chaves caem na mesma posição. Com m = 7, tanto 52 quanto 10 dão 3. Como há mais chaves possíveis do que posições, colisões vão acontecer: é preciso tratá-las.</p>
+  <div class="rolagem"><table>
+    <tr><th>Estratégia</th><th>O que faz na colisão</th><th>Posições testadas</th></tr>
+    <tr><td>Encadeamento</td><td>Cada posição guarda uma lista</td><td>sempre h(k)</td></tr>
+    <tr><td>Sondagem linear</td><td>Tenta a próxima posição</td><td>(h + i) % m</td></tr>
+    <tr><td>Sondagem quadrática</td><td>Pula 1, 4, 9...</td><td>(h + i²) % m</td></tr>
+    <tr><td>Hash duplo</td><td>O tamanho do pulo vem de outra conta</td><td>(h + i × h2) % m</td></tr>
+  </table></div>
+  <p>Aqui, h = k % m, h2 = 1 + (k % (m − 1)) e i = 0, 1, 2... As três últimas formam o <strong>endereçamento aberto</strong>: tudo fica dentro do próprio vetor.</p>
+  <p><strong>Cuidado ao remover no endereçamento aberto:</strong> a posição não pode voltar a ficar vazia, senão a busca para antes da hora. Ela recebe a marca <strong>“removido”</strong> (<em>tombstone</em>).</p>
+</section>
+
+<section id="simulador">
+  <h2>3. Simulador</h2>
+  <p>Experimente: clique em <strong>Exemplo com colisões</strong> e troque a estratégia para comparar. Trocar a estratégia reorganiza a tabela.</p>
+  <div class="linha">
+    <label>Estratégia<select id="modo">
+      <option value="enc">Encadeamento</option>
+      <option value="lin">Sondagem linear</option>
+      <option value="quad">Sondagem quadrática</option>
+      <option value="duplo">Hash duplo</option>
+    </select></label>
+    <label>Chave<input type="number" id="chave" min="0" max="999999"></label>
+    <button class="principal" id="inserir">Inserir</button>
+    <button id="buscar">Buscar</button>
+    <button id="remover">Remover</button>
+  </div>
+  <div class="linha">
+    <button id="exemplo">Exemplo com colisões</button>
+    <button id="rehash">Fazer rehash</button>
+    <button id="limpar">Limpar</button>
+  </div>
+  <p class="saida" id="msg" aria-live="polite">Digite uma chave e clique em Inserir.</p>
+  <p id="info"></p>
+  <ol id="tabela" aria-label="Tabela hash"></ol>
+</section>
+
+<section id="carga">
+  <h2>4. Fator de carga e rehashing</h2>
+  <p class="saida">fator de carga α = itens ÷ tamanho
+Ex.: 5 itens em 7 posições → α = 5 ÷ 7 ≈ 0,71</p>
+  <p>Quanto maior o α, mais colisões. No endereçamento aberto, α nunca passa de 1. No encadeamento, pode passar.</p>
+  <p><strong>Rehashing:</strong> quando α passa de um limite (0,7 é uma escolha comum), cria-se uma tabela maior (de preferência um primo perto do dobro) e <strong>todas as chaves são recalculadas</strong>, porque o m mudou. Na sondagem quadrática, mantenha α abaixo de 0,5 com m primo para garantir que sempre haja posição.</p>
+</section>
+
+<section id="custo">
+  <h2>5. Complexidade</h2>
+  <div class="rolagem"><table>
+    <tr><th>Operação</th><th>Caso médio</th><th>Pior caso</th></tr>
+    <tr><td>Inserir</td><td>O(1)</td><td>O(n)</td></tr>
+    <tr><td>Buscar</td><td>O(1)</td><td>O(n)</td></tr>
+    <tr><td>Remover</td><td>O(1)</td><td>O(n)</td></tr>
+  </table></div>
+  <p>O caso médio supõe boa função hash e α controlado. O pior caso acontece quando todas as chaves colidem. Um rehash custa O(n), mas é raro: se a tabela dobra, a inserção continua O(1) <em>amortizado</em>.</p>
+  <p><strong>Onde aparece:</strong> <code>unordered_map</code> e <code>unordered_set</code> do C++, índices, caches e contagem de repetidos. <strong>Quando não usar:</strong> se você precisa dos dados em ordem ou buscar por intervalo.</p>
+</section>
+
+<section id="codigo">
+  <h2>6. Em C++ (encadeamento)</h2>
+<pre><code>#include &lt;iostream&gt;
+#include &lt;list&gt;
+#include &lt;string&gt;
+#include &lt;utility&gt;
+#include &lt;vector&gt;
+using namespace std;
+
+class TabelaHash {
+    int m, n;
+    vector&lt;list&lt;pair&lt;int, string&gt;&gt;&gt; tabela;
+
+    int h(int chave) const { return chave % m; }   // chaves &gt;= 0
+
+    void rehash() {
+        vector&lt;list&lt;pair&lt;int, string&gt;&gt;&gt; antiga = tabela;
+        m = m * 2 + 1;                 // simples; o ideal é um primo
+        n = 0;
+        tabela.assign(m, list&lt;pair&lt;int, string&gt;&gt;());
+        for (const auto&amp; lista : antiga)
+            for (const auto&amp; par : lista)
+                inserir(par.first, par.second);
+    }
+
+public:
+    TabelaHash(int tam = 7) : m(tam), n(0), tabela(tam) {}
+
+    void inserir(int chave, const string&amp; valor) {
+        for (auto&amp; par : tabela[h(chave)])
+            if (par.first == chave) {   // chave repetida: atualiza
+                par.second = valor;
+                return;
+            }
+        tabela[h(chave)].push_back(make_pair(chave, valor));
+        n++;
+        if ((double)n / m &gt; 0.7) rehash();
+    }
+
+    string buscar(int chave) const {
+        for (const auto&amp; par : tabela[h(chave)])
+            if (par.first == chave) return par.second;
+        return "nao encontrado";
+    }
+
+    bool remover(int chave) {
+        auto&amp; lista = tabela[h(chave)];
+        for (auto it = lista.begin(); it != lista.end(); ++it)
+            if (it-&gt;first == chave) {
+                lista.erase(it);
+                n--;
+                return true;
+            }
+        return false;
+    }
+};
+
+int main() {
+    TabelaHash t;
+    t.inserir(52, "Ana");
+    t.inserir(10, "Bia");           // colide com 52 quando m = 7
+    cout &lt;&lt; t.buscar(10) &lt;&lt; endl;   // Bia
+    t.remover(52);
+    cout &lt;&lt; t.buscar(52) &lt;&lt; endl;   // nao encontrado
+}</code></pre>
+</section>
+
+<section id="quiz">
+  <h2>7. Quiz</h2>
+  <form id="formQuiz"></form>
+  <p class="saida" id="nota" aria-live="polite">Responda e clique em Corrigir.</p>
+</section>
+
+<section id="resumo">
+  <h2>8. Resumo de bolso</h2>
+  <ul>
+    <li>Função hash transforma chave em posição.</li>
+    <li>Colisão é normal; trate com encadeamento ou endereçamento aberto.</li>
+    <li>α = itens ÷ tamanho. α alto pede rehash.</li>
+    <li>Média O(1), pior caso O(n).</li>
+  </ul>
+  <h2>Para ir além</h2>
+  <ul>
+    <li>CORMEN, T. H. et al. <em>Algoritmos: teoria e prática</em>. Capítulo sobre tabelas de espalhamento.</li>
+    <li>SEDGEWICK, R.; WAYNE, K. <em>Algorithms</em>. 4. ed. Seção 3.4.</li>
+  </ul>
+</section>
+<div class="passar"><a id="anterior"></a><a id="proxima"></a></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// Navegação entre páginas
+const links = [...document.querySelectorAll("#links a")];
+function abrir() {
+  const i = Math.max(0, links.findIndex(a => a.hash === location.hash));
+  links.forEach((a, n) => {
+    $(a.hash.slice(1)).classList.toggle("ativa", n === i);
+    n === i ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  });
+  document.querySelector("header").hidden = i !== 0;
+  [["anterior", links[i - 1], "← ", ""], ["proxima", links[i + 1], "", " →"]].forEach(([id, a, antes, depois]) => {
+    $(id).hidden = !a;
+    if (a) {
+      $(id).href = a.hash;
+      $(id).textContent = antes + a.textContent + depois;
+    }
+  });
+  $("links").classList.remove("aberto");
+  $("menu").setAttribute("aria-expanded", false);
+  scrollTo(0, 0);
+}
+addEventListener("hashchange", abrir);
+$("menu").onclick = () => $("menu").setAttribute("aria-expanded", $("links").classList.toggle("aberto"));
+
+const inteiro = (v, min, max) => v !== "" && Number.isInteger(+v) && +v >= min && +v <= max;
+
+// Simulador
+const REMOVIDO = "removido";
+let m, t, chaves;
+
+function zerar(tam = 7) {
+  m = tam;
+  chaves = [];
+  t = Array.from({length: m}, () => $("modo").value === "enc" ? [] : null);
+}
+const posicao = (k, i) => {
+  const h = k % m, modo = $("modo").value;
+  if (modo === "lin") return (h + i) % m;
+  if (modo === "quad") return (h + i * i) % m;
+  return (h + i * (1 + k % (m - 1))) % m;
+};
+
+// Procura a chave; devolve onde está, onde pode entrar e o caminho percorrido
+function sondar(k) {
+  if ($("modo").value === "enc") {
+    const h = k % m;
+    return {achou: t[h].includes(k) ? h : -1, livre: h, caminho: [h]};
+  }
+  const caminho = [];
+  let livre = -1;
+  for (let i = 0; i < m; i++) {
+    const p = posicao(k, i);
+    caminho.push(p);
+    if (t[p] === k) return {achou: p, livre, caminho};
+    if (t[p] === REMOVIDO && livre < 0) livre = p;
+    if (t[p] === null) return {achou: -1, livre: livre < 0 ? p : livre, caminho};
+  }
+  return {achou: -1, livre, caminho};
+}
+
+function inserir(k) {
+  const r = sondar(k);
+  if (r.achou >= 0) return {...r, texto: `${k} já está na tabela.`};
+  if (r.livre < 0) return {...r, texto: `Não encontrei posição livre para ${k}. Faça rehash.`};
+  if ($("modo").value === "enc") t[r.livre].push(k);
+  else t[r.livre] = k;
+  chaves.push(k);
+  return {...r, texto: `${k} inserido na posição ${r.livre}.`};
+}
+
+function desenhar(caminho = []) {
+  const enc = $("modo").value === "enc";
+  $("tabela").replaceChildren(...t.map((v, i) => {
+    const li = document.createElement("li");
+    const itens = enc ? v : (v === null || v === REMOVIDO ? [] : [v]);
+    li.innerHTML = `<span class="indice">[${i}]</span>` +
+      (itens.length ? itens.map(x => `<span class="chave">${x}</span>`).join(enc ? " → " : "")
+                    : `<em>${v === REMOVIDO ? "removido" : "vazio"}</em>`);
+    const passos = caminho.flatMap((p, n) => p === i ? [n + 1 + "º"] : []);
+    if (passos.length) {
+      li.className = "visitado";
+      li.innerHTML += `<span class="ordem">visitada: ${passos.join(", ")}</span>`;
+    }
+    return li;
+  }));
+  const a = chaves.length / m;
+  $("info").textContent = `Tamanho m = ${m} · itens = ${chaves.length} · α = ${a.toFixed(2)}` +
+    (a > 0.7 ? " · α alto: vale fazer rehash" : "");
+}
+
+function operar(acao) {
+  const v = $("chave").value;
+  if (!inteiro(v, 0, 999999)) {
+    $("msg").textContent = "Digite um número inteiro de 0 a 999999.";
+    return;
+  }
+  const k = +v;
+  let r;
+  if (acao === "inserir") r = inserir(k);
+  else {
+    r = sondar(k);
+    if (r.achou < 0) r.texto = `${k} não está na tabela.`;
+    else if (acao === "buscar") r.texto = `${k} encontrado na posição ${r.achou}.`;
+    else {
+      if ($("modo").value === "enc") t[r.achou] = t[r.achou].filter(x => x !== k);
+      else t[r.achou] = REMOVIDO;
+      chaves = chaves.filter(x => x !== k);
+      r.texto = `${k} removido da posição ${r.achou}.`;
+    }
+  }
+  $("msg").textContent = `${r.texto}\nh(k) = ${k} % ${m} = ${k % m} · caminho: ${r.caminho.join(" → ")}`;
+  desenhar(r.caminho);
+  $("chave").select();
+}
+
+function reconstruir(tam) {
+  const antigas = chaves;
+  zerar(tam);
+  const fora = antigas.filter(k => { inserir(k); return !chaves.includes(k); });
+  desenhar();
+  return fora;
+}
+
+const primo = n => { for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return n > 1; };
+
+$("inserir").onclick = () => operar("inserir");
+$("buscar").onclick = () => operar("buscar");
+$("remover").onclick = () => operar("remover");
+$("chave").onkeydown = e => { if (e.key === "Enter") operar("inserir"); };
+$("limpar").onclick = () => { zerar(); desenhar(); $("msg").textContent = "Tabela limpa."; };
+$("modo").onchange = () => {
+  const fora = reconstruir(m);
+  $("msg").textContent = "Tabela reorganizada com a nova estratégia." +
+    (fora.length ? ` Sem posição para: ${fora.join(", ")}.` : "");
+};
+$("exemplo").onclick = () => {
+  zerar();
+  [52, 10, 17, 24, 8].forEach(inserir);
+  desenhar();
+  $("msg").textContent = "Inseridos 52, 10, 17, 24 e 8. Os quatro primeiros dão resto 3.";
+};
+$("rehash").onclick = () => {
+  if (m > 100) { $("msg").textContent = "Limite do simulador atingido. Clique em Limpar."; return; }
+  let novo = m * 2;
+  while (!primo(novo)) novo++;
+  const antigo = m;
+  reconstruir(novo);
+  $("msg").textContent = `Rehash: m passou de ${antigo} para ${novo} e as chaves foram recalculadas.`;
+};
+
+// Quiz: [pergunta, alternativas, índice da correta, explicação]
+const perguntas = [
+  ["Com m = 10, em qual posição fica a chave 47?", ["4", "7", "47"], 1, "47 % 10 = 7."],
+  ["O que é uma colisão?", ["Duas chaves na mesma posição calculada", "A tabela ficar cheia", "Uma chave não encontrada"], 0, "Chaves diferentes com o mesmo resultado da função hash."],
+  ["Com m = 7, a posição 3 está ocupada e a 4 está livre. Na sondagem linear, onde entra uma chave com h = 3?", ["3", "4", "0"], 1, "Tenta (3 + 1) % 7 = 4."],
+  ["Há 6 itens numa tabela de tamanho 8. Qual é o fator de carga?", ["0,75", "1,33", "0,48"], 0, "6 ÷ 8 = 0,75."],
+  ["Por que usar a marca de removido no endereçamento aberto?", ["Para economizar memória", "Para a busca não parar antes da hora", "Para ordenar as chaves"], 1, "Uma posição vazia encerra a busca."],
+  ["Qual é o pior caso da busca em uma tabela hash?", ["O(1)", "O(log n)", "O(n)"], 2, "Quando todas as chaves colidem."]
+];
+
+$("formQuiz").innerHTML = perguntas.map(([p, alts], i) =>
+  `<fieldset><legend>${i + 1}. ${p}</legend>` +
+  alts.map((a, j) => `<label><input type="radio" name="q${i}" value="${j}">${a}</label>`).join("") +
+  `<p class="retorno" id="r${i}"></p></fieldset>`
+).join("") + `<button type="button" class="principal" id="corrigir">Corrigir</button> <button type="reset">Recomeçar</button>`;
+
+$("corrigir").onclick = () => {
+  let acertos = 0;
+  perguntas.forEach(([, alts, certa, porque], i) => {
+    const m = $("formQuiz").querySelector(`[name=q${i}]:checked`);
+    const ok = m && +m.value === certa;
+    if (ok) acertos++;
+    $("r" + i).textContent = !m ? "Sem resposta." :
+      ok ? `✔ Certo. ${porque}` : `✘ Errado. Resposta: ${alts[certa]}. ${porque}`;
+  });
+  $("nota").textContent = `Você acertou ${acertos} de ${perguntas.length}.`;
+};
+$("formQuiz").onreset = () => {
+  perguntas.forEach((_, i) => $("r" + i).textContent = "");
+  $("nota").textContent = "Responda e clique em Corrigir.";
+};
+
+zerar();
+desenhar();
+abrir();
+</script>
+</body>
+</html>
